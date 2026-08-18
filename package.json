@@ -1,0 +1,12 @@
+{
+  "name": "polibus-e2e-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pruebas E2E de POLIBUS con Selenium WebDriver",
+  "scripts": {
+    "test:e2e": "node tests/e2e/smoke_test_reserva.js"
+  },
+  "dependencies": {
+    "selenium-webdriver": "^4.23.0"
+  }
+}

@@ -1,81 +1,107 @@
-# POLIBUS - Sistema de Gestión y Reserva de Transporte Institucional
+# POLIBUS — Refactorización profesional
 
-[![PHP Version](https://img.shields.io/badge/PHP-8.x-777BB4?style=flat&logo=php&logoColor=white)](https://www.php.net/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat&logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3.3-7952B3?style=flat&logo=bootstrap&logoColor=white)](https://getbootstrap.com/)
-[![Selenium](https://img.shields.io/badge/Tested%20with-Selenium%20WebDriver-43B02A?style=flat&logo=selenium&logoColor=white)](https://www.selenium.dev/)
-[![Metodología](https://img.shields.io/badge/Methodology-Agile%20Scrum-blue)](https://www.atlassian.com/agile/scrum)
+Refactor completo del proyecto original (`Polibus 3/`) sobre PHP 8 + PDO,
+con foco en seguridad, arquitectura en capas y pruebas automatizadas, según
+las especificaciones y rúbrica del PDF de Programación III.
 
-**POLIBUS** es una solución web integral diseñada para digitalizar, agilizar y optimizar el proceso de reserva de asientos y control de pasaje en el servicio de transporte institucional. El proyecto cubre desde la autenticación con roles diferenciados hasta la emisión y auditoría de boletos digitales.
+## 1. Requisitos
 
----
+- PHP >= 8.1 con extensión `pdo_mysql`
+- MySQL 8 / MariaDB 10.4+
+- Composer (para PHPUnit)
+- Node.js 18+ (solo para las pruebas E2E con Selenium)
 
-## Tabla de Contenidos
+## 2. Instalación
 
-1. [Descripción del Proyecto](#-descripción-del-proyecto)
-2. [Arquitectura y Stack Tecnológico](#-arquitectura-y-stack-tecnológico)
-3. [Estructura del Proyecto](#-estructura-del-proyecto)
-4. [Roles del Sistema y Funcionalidades](#-roles-del-sistema-y-funcionalidades)
-5. [Instalación y Despliegue Local](#-instalación-y-despliegue-local)
-6. [Gestión Ágil y Jira (Release 1)](#-gestión-ágil-y-jira-release-1)
-7. [Plan y Automatización de Pruebas](#-plan-y-automatización-de-pruebas)
-8. [Enlaces y Accesos de Evaluación](#-enlaces-y-accesos-de-evaluación)
-9. [Créditos e Información Institucional](#-créditos-e-información-institucional)
+```bash
+composer install
+cp .env.example .env        # y edite DB_USER / DB_PASS con un usuario NO root
+mysql -u root -p < sql/schema.sql
+php scripts/crear_admin.php admin "SuContraseñaSegura123"
+```
 
----
+Levante el servidor apuntando a `public/` como document root:
 
-## Descripción del Proyecto
+```bash
+php -S localhost:8000 -t public
+```
 
-El sistema resuelve la sobrecarga operativa y la falta de visibilidad en el transporte de pasajeros mediante un flujo centralizado:
-* **Autenticación Segura:** Registro e inicio de sesión con contraseñas encriptadas mediante `password_hash`.
-* **Mapa de Asientos en Tiempo Real:** Interfaz visual interactiva que diferencia estados (disponible, seleccionado y ocupado).
-* **Bloqueo Transaccional:** Control estricto de concurrencia para evitar doble reserva de un mismo cupo.
-* **Emisión de Comprobantes:** Generación instantánea de tickets con código identificador único y vista optimizada para impresión/PDF.
-* **Módulo Operativo de Conducción:** Listado de abordaje de pasajeros por turno y restablecimiento del bus al culminar la ruta.
-* **Dashboard Administrativo:** Reportería, control CRUD de usuarios/conductores y auditoría histórica de boletos.
+> **Importante**: en el proyecto original, `root` con contraseña vacía
+> tenía acceso total a la base de datos desde la aplicación web. Cree un
+> usuario MySQL dedicado con privilegios limitados a la base `polibus`:
+> `GRANT SELECT, INSERT, UPDATE, DELETE ON polibus.* TO 'polibus_app'@'localhost';`
 
----
+## 3. Estructura del proyecto
 
-##  Arquitectura y Stack Tecnológico
+```
+config/bootstrap.php     Punto de entrada único: sesión, cabeceras, conexión
+src/                      Capa de dominio (Auth, Csrf, Validator, *Service)
+public/                   Document root: vistas + endpoints HTTP
+  admin/                  Panel administrativo (rol admin)
+  ticket/                 Selección/reserva/emisión de tickets (rol pasajero)
+  conductor.php           Panel del conductor (rol conductor/admin)
+sql/schema.sql            Esquema con tipos, índices y llaves foráneas
+scripts/crear_admin.php   CLI para crear el primer administrador
+tests/Unit/               Pruebas sin dependencia de base de datos
+tests/Integration/        Pruebas contra una BD MySQL de prueba real
+tests/e2e/                Prueba Selenium de extremo a extremo
+```
 
-| Capa / Componente | Tecnología | Propósito |
-| :--- | :--- | :--- |
-| **Backend** | PHP 8.x | Lógica de negocio, gestión de sesiones (`$_SESSION`), endpoints y CRUD. |
-| **Base de Datos** | MySQL / MariaDB | Modelo relacional para persistencia de usuarios, asientos, boletos y mensajes. |
-| **Frontend** | HTML5, CSS3, JavaScript (ES6+) | Estructura semántica, responsividad e interactividad de la UI. |
-| **Frameworks CSS** | Bootstrap 5.3.3 / UIkit 3.19.2 | Componentes visuales, modales, alertas y maquetación de paneles. |
-| **Librerías UI** | SweetAlert2 11, Boxicons, Font Awesome | Notificaciones emergentes dinámicas e iconografía. |
-| **Testing** | Selenium WebDriver & PHPUnit | Pruebas funcionales automatizadas (E2E) y pruebas unitarias. |
-| **Gestión Ágil** | Atlassian Jira Cloud | Backlog, épicas, historias de usuario, sprints y defectos. |
+## 4. Ejecutar las pruebas
 
----
+### Unitarias (no requieren base de datos)
 
-## Estructura del Proyecto
+```bash
+vendor/bin/phpunit --testsuite Unit
+```
 
-```plaintext
-polibus/
-├── admin/                     # Módulo del Administrador
-│   ├── dashboard.php          # Métricas y resumen operativo
-│   ├── usuarios.php           # CRUD y listado de usuarios
-│   ├── conductores.php        # Gestión de choferes
-│   ├── tickets.php            # Auditoría histórica de boletos
-│   ├── editar.php             # Formulario de edición
-│   └── eliminar.php           # Procesamiento de bajas
-├── assets/                    # Recursos estáticos
-│   ├── css/                   # Estilos personalizados y de asientos
-│   ├── js/                    # Scripts de frontend y SweetAlert2
-│   └── img/                   # Logotipos y recursos visuales
-├── config/                    # Configuración de base de datos
-│   └── conexion.php           # Conexión PDO / MySQLi
-├── tests/                     # Suite de Pruebas Automatizadas
-│   ├── smoke_test_reserva.js  # Script de Selenium WebDriver (Node.js)
-│   └── UnitTests.php          # Pruebas unitarias en PHPUnit
-├── Iniciar.php                # Inicio de sesión general
-├── regis.php                  # Registro de nuevos usuarios
-├── perfil.php                 # Consulta y edición de perfil
-├── mostrar_asientos.php       # Plano interactivo de selección de asientos
-├── reservar.php               # Procesamiento y bloqueo transaccional
-├── ticket.php                 # Vista e impresión del comprobante digital
-├── conductor.php              # Panel de abordaje para conductores
-├── reset_asientos.php         # Script de reinicio de disponibilidad
-└── README.md                  # Documentación del repositorio
+### Integración (requieren una base de datos de pruebas)
+
+```bash
+export TEST_DB_HOST=127.0.0.1
+export TEST_DB_NAME=polibus_test
+export TEST_DB_USER=polibus_app
+export TEST_DB_PASS=CAMBIA_ESTA_CLAVE
+mysql -u root -p -e "CREATE DATABASE polibus_test"
+vendor/bin/phpunit --testsuite Integration
+```
+
+Si no se definen las variables `TEST_DB_*`, las pruebas de integración se
+marcan como **skipped** (no fallan el pipeline) en vez de romper CI en
+entornos sin MySQL disponible.
+
+### End-to-end (Selenium)
+
+```bash
+npm install
+export POLIBUS_BASE_URL=http://localhost:8000
+export POLIBUS_TEST_USER=e2e_pasajero
+export POLIBUS_TEST_PASS='E2ePass2026!'
+npm run test:e2e
+```
+
+Cree antes el usuario de prueba desde `regis.php` o con un script similar a
+`scripts/crear_admin.php`.
+
+## 5. Cambios de seguridad respecto al proyecto original
+
+| Problema original | Corrección |
+|---|---|
+| Inyección SQL (`Procesar_Usuarios.php`, `procesar_edicion.php`, `borrar.php`) | 100% de las consultas usan `PDO::prepare()` con parámetros ligados |
+| Contraseña sobrescrita en texto plano al editar un usuario | `UserService::actualizar()` solo re-hashea si se ingresó una nueva contraseña |
+| Sin control de acceso en páginas protegidas | `Auth::requireRole()` al inicio de cada endpoint sensible |
+| Sin protección CSRF | Token por sesión (`Csrf`) verificado en todo POST |
+| Race condition en la reserva de asientos | `SELECT ... FOR UPDATE` dentro de una transacción (`SeatService::reservar`) |
+| Credenciales de BD hardcodeadas y duplicadas 7+ veces | `.env` + `Database::connection()` (Singleton) |
+| Cookies de sesión sin `httponly`/`samesite` | Configuradas explícitamente en `config/bootstrap.php` |
+| `perfil.php` era una plantilla estática sin datos reales | Ahora lee/actualiza el usuario autenticado desde la BD |
+| Enlace roto a `cerrar.php` (no existía) | `public/logout.php` implementado |
+
+## 6. Alcance de esta entrega
+
+Por tiempo se priorizaron los flujos críticos del Release 1 (autenticación,
+reserva de asientos, panel de conductor, dashboard y CRUD de usuarios del
+admin). Las pantallas restantes de `admin/` (mensajes, empleados/tickets de
+personal, ajustes) siguen el mismo patrón mostrado aquí — bootstrap +
+`Auth::requireRole()` + consultas preparadas vía un `*Service` — y pueden
+migrarse con el mismo enfoque si se solicita.
